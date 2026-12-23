@@ -25,6 +25,52 @@ const call = (path: string, method: string, body?: unknown) =>
   }).catch(() => {
     throw new ApiError(0, "Сеть недоступна. Проверьте подключение.");
   });
+const refreshLock = "gektor-refresh-lock";
+
+async function fallbackRefresh(rotate: () => Promise<boolean>) {
+  const owner = crypto.randomUUID();
+  const deadline = Date.now() + 30000;
+
+  while (Date.now() < deadline) {
+    try {
+      const current = JSON.parse(
+        localStorage.getItem(refreshLock) || "null"
+      );
+
+      if (!current || current.expires < Date.now()) {
+        localStorage.setItem(
+          refreshLock,
+          JSON.stringify({ owner, expires: Date.now() + 28000 })
+        );
+
+        await new Promise(resolve => setTimeout(resolve, 100));
+
+        const acquired = JSON.parse(
+          localStorage.getItem(refreshLock) || "null"
+        );
+
+        if (acquired?.owner === owner) {
+          try {
+            return await rotate();
+          } finally {
+            const active = JSON.parse(
+              localStorage.getItem(refreshLock) || "null"
+            );
+            if (active?.owner === owner)
+              localStorage.removeItem(refreshLock);
+          }
+        }
+      }
+    } catch {
+      return false;
+    }
+
+    await new Promise(resolve => setTimeout(resolve, 250));
+  }
+
+  return false;
+}
+
 let renewing: Promise<boolean> | undefined;
 function refresh() {
   async function rotate() {
@@ -34,7 +80,7 @@ function refresh() {
   renewing ??= Promise.resolve(
     navigator.locks
       ? navigator.locks.request("gektor-refresh", rotate)
-      : rotate(),
+      : fallbackRefresh(rotate),
   ).finally(() => {
     renewing = undefined;
   });
