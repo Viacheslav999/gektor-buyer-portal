@@ -1,22 +1,40 @@
+import asyncio
 import csv
 import io
+import json
 import os
 from datetime import datetime
 from typing import Literal
 
 import httpx
 from fastapi import Depends, HTTPException, Query, Request, Response
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
+from redis.exceptions import RedisError
 
 from common.api import application, claims, correlation
 from common.db import database, execute, rows
 from common.events import enqueue, lifecycle
 
 from .domain import STAGES, Item, Model, Payer, projection, safe_cell, totals, transitions
+from .realtime import channel, publish, redis
 from .storage import LocalInvoice
 
 db = database("orders")
-app = application("orders", db, lifecycle("orders", db))
+
+
+async def warm_cache():
+    while True:
+        for scenario in ("actual", "received", "sourcing", "confirmed", "paid"):
+            await demo(scenario)
+        await asyncio.sleep(45)
+
+
+app = application(
+    "orders",
+    db,
+    lifecycle("orders", db, maintenance=warm_cache),
+)
 API = "/api/v1"
 Scenario = Literal["actual", "received", "sourcing", "confirmed", "paid"]
 
@@ -143,8 +161,28 @@ async def read(c, scope, number, scenario="actual", manage=False):
 
 @app.get(API + "/demo/order")
 async def demo(scenario: Scenario = "actual") -> Detail:
+    cache_key = f"gektor:orders:demo:v1:{scenario}"
+
+    try:
+        cached = await redis.get(cache_key)
+        if cached:
+            return Detail.model_validate_json(cached)
+    except (RedisError, ValueError):
+        pass
+
     async with db.begin() as c:
-        return await read(c, "public", "853933", scenario)
+        result = await read(c, "public", "853933", scenario)
+
+    try:
+        await redis.set(
+            cache_key,
+            result.model_dump_json(),
+            ex=120,
+        )
+    except RedisError:
+        pass
+
+    return result
 
 
 MEMBER = Depends(member)
@@ -170,6 +208,79 @@ async def orders(
 async def detail(number: str, user=MEMBER) -> Detail:
     async with db.begin() as c:
         return await read(c, user["company"], number, manage=user["role"] in ("manager", "admin"))
+
+
+@app.get(API + "/orders/{number}/events")
+async def order_events(number: str, request: Request, user=MEMBER):
+    async def version():
+        async with db.connect() as c:
+            found = await rows(
+                c,
+                "select version from orders where company=:s and number=:n",
+                s=user["company"],
+                n=number,
+            )
+        return found[0]["version"] if found else None
+
+    initial = await version()
+    if initial is None:
+        raise HTTPException(404, "Заявка не найдена")
+
+    async def stream():
+        previous = initial
+        subscription = redis.pubsub()
+        connected = False
+
+        try:
+            yield "retry: 3000\nevent: ready\ndata: {}\n\n"
+
+            for tick in range(60):
+                if await request.is_disconnected():
+                    return
+
+                try:
+                    current_user = await member(request)
+                    if current_user != user:
+                        return
+                except HTTPException:
+                    return
+
+                try:
+                    if not connected:
+                        await subscription.subscribe(channel(user["company"], number))
+                        connected = True
+
+                    await subscription.get_message(
+                        ignore_subscribe_messages=True,
+                        timeout=5.0,
+                    )
+                except RedisError:
+                    await subscription.aclose()
+                    subscription = redis.pubsub()
+                    connected = False
+                    await asyncio.sleep(5)
+
+                current = await version()
+                if current is None:
+                    return
+
+                if current != previous:
+                    previous = current
+                    payload = json.dumps({"version": current})
+                    yield f"event: order_updated\ndata: {payload}\n\n"
+                else:
+                    yield ": heartbeat\n\n"
+        finally:
+            await subscription.aclose()
+
+    return StreamingResponse(
+        stream(),
+        media_type="text/event-stream",
+        headers={
+            "X-Accel-Buffering": "no",
+            "Cache-Control": "no-cache, no-store",
+        },
+    )
 
 
 def export_csv(order: Detail):
@@ -274,7 +385,10 @@ async def change(number: str, body: Change, user=MEMBER) -> Detail:
             number=number,
             status=STAGES[body.stage],
         )
-        return await read(c, user["company"], number, manage=True)
+        result = await read(c, user["company"], number, manage=True)
+
+    await publish(user["company"], number, result.version)
+    return result
 
 
 @app.post(API + "/manager/orders/{number}/notify-invoice", status_code=202)

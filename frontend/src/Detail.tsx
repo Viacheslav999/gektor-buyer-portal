@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import {
@@ -167,6 +167,24 @@ export default function Detail() {
     queryFn: () => api<Order>(path),
     refetchInterval: number ? 15000 : false,
   });
+  useEffect(() => {
+    if (!number) return;
+
+    const events = new EventSource(
+      "/api/v1/orders/" + encodeURIComponent(number) + "/events"
+    );
+
+    const refresh = () => {
+      void client.invalidateQueries({ queryKey: [path] });
+      void client.invalidateQueries({ queryKey: ["list"] });
+    };
+
+    events.addEventListener("ready", refresh);
+    events.addEventListener("order_updated", refresh);
+
+    return () => events.close();
+  }, [number, path]);
+
   const [modal, open] = useState("");
   const o = query.data;
   if (query.error)

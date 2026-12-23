@@ -13,6 +13,10 @@ location /api/v1/ {
  proxy_set_header X-Role "";
  proxy_set_header X-Service "";
  proxy_set_header X-User-ID "";
+ proxy_http_version 1.1;
+ proxy_set_header Connection "";
+ proxy_buffering off;
+ proxy_read_timeout 45s;
  proxy_pass http://$backend;
 }
 location ~ ^/(internal|metrics|health|docs|openapi|materials|redoc)(/|\.|$) { return 404; }
