@@ -94,14 +94,6 @@ async def process(message):
 
 async def consume(channel, exchange):
     global connected
-    if environment != "test" and not (
-        os.getenv("RESEND_API_KEY") and os.getenv("RESEND_FROM_EMAIL")
-    ):
-        print(
-            json.dumps({"service": "notifications", "level": "warning", "mail": "not_configured"}),
-            flush=True,
-        )
-        await asyncio.Event().wait()
     await channel.set_qos(prefetch_count=5)
     await channel.declare_queue(
         "mail.dead", durable=True, arguments={"x-message-ttl": 300000, "x-max-length": 1000}
@@ -113,6 +105,15 @@ async def consume(channel, exchange):
     )
     for prefix in ("identity", "orders"):
         await queue.bind(exchange, routing_key=prefix + ".*.v1")
+    if environment != "test" and not (
+        os.getenv("RESEND_API_KEY") and os.getenv("RESEND_FROM_EMAIL")
+    ):
+        print(
+            json.dumps({"service": "notifications", "level": "warning", "mail": "not_configured"}),
+            flush=True,
+        )
+        await asyncio.Event().wait()
+
     connected = True
     try:
         async with queue.iterator() as stream:
