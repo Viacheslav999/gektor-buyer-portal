@@ -1,17 +1,38 @@
 services:
   frontend:
     ports: !override
-      - "80:8080"
-      - "443:8443"
+      - "127.0.0.1:8180:8080"
     volumes:
-      - ./secrets/tls:/tls:ro
-      - ./infrastructure/nginx/production.conf:/etc/nginx/listen.conf:ro
+      - ./infrastructure/nginx/reverse-proxy.conf:/etc/nginx/listen.conf:ro
+    mem_limit: 128m
+    cpus: 0.5
+
+  postgres:
+    mem_limit: 480m
+    cpus: 0.75
+
+  redis:
+    mem_limit: 160m
+    cpus: 0.25
+
+  rabbitmq:
+    mem_limit: 700m
+    cpus: 0.75
+
   identity:
     environment: {ENVIRONMENT: production}
+    mem_limit: 320m
+    cpus: 0.5
+
   orders:
     environment: {ENVIRONMENT: production}
+    mem_limit: 320m
+    cpus: 0.5
+
   notifications:
     environment:
       ENVIRONMENT: production
       RESEND_API_KEY: ${RESEND_API_KEY:-}
       RESEND_FROM_EMAIL: ${RESEND_FROM_EMAIL:-}
+    mem_limit: 256m
+    cpus: 0.25

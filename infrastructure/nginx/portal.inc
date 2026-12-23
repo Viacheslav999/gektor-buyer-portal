@@ -11,7 +11,7 @@ location /api/v1/ {
  limit_req zone=api burst=40 nodelay;
  proxy_set_header Host $host;
  proxy_set_header X-Forwarded-For $remote_addr;
- proxy_set_header X-Forwarded-Proto $scheme;
+ proxy_set_header X-Forwarded-Proto $portal_scheme;
  proxy_set_header X-Correlation-ID $request_id;
  proxy_set_header X-Role "";
  proxy_set_header X-Service "";
