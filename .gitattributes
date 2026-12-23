@@ -1,0 +1,3 @@
+materials/* -text
+*.sh text eol=lf
+materials/positions.csv whitespace=cr-at-eol

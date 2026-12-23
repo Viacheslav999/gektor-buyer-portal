@@ -1,0 +1,36 @@
+env:
+  contexts:
+    - name: portal
+      urls:
+        - http://127.0.0.1:8080
+      includePaths:
+        - http://127.0.0.1:8080/.*
+  parameters:
+    failOnError: true
+    progressToStdout: true
+jobs:
+  - type: requestor
+    requests:
+      - url: http://127.0.0.1:8080/
+        responseCode: 200
+      - url: http://127.0.0.1:8080/api/v1/demo/order
+        responseCode: 200
+      - url: http://127.0.0.1:8080/api/v1/demo/invoice/download
+        responseCode: 200
+  - type: spider
+    parameters:
+      context: portal
+      maxDuration: 1
+      maxDepth: 3
+  - type: passiveScan-wait
+    parameters:
+      maxDuration: 2
+  - type: report
+    parameters:
+      template: traditional-json
+      reportDir: .
+      reportFile: zap-report.json
+  - type: exitStatus
+    parameters:
+      errorLevel: High
+      warnLevel: Medium

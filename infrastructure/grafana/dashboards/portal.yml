@@ -1,0 +1,6 @@
+apiVersion: 1
+providers:
+  - name: GEKTOR
+    type: file
+    options:
+      path: /etc/grafana/provisioning/boards

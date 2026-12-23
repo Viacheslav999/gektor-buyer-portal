@@ -1,0 +1,10 @@
+services:
+  postgres:
+    networks: [external]
+    ports: ["127.0.0.1:45439:5432"]
+  rabbitmq:
+    networks: [external]
+    ports: ["127.0.0.1:45689:5672"]
+  redis:
+    networks: [external]
+    ports: ["127.0.0.1:45389:6379"]

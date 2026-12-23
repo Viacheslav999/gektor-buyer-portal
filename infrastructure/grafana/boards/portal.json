@@ -1,0 +1,180 @@
+{
+  "title": "GEKTOR — сервисы",
+  "schemaVersion": 39,
+  "uid": "gektor",
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "refresh": "15s",
+  "panels": [
+    {
+      "title": "Запросы/с",
+      "id": 1,
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "portal"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by(service) (rate(portal_request_seconds_count[5m]))"
+        }
+      ]
+    },
+    {
+      "title": "p95, с",
+      "id": 2,
+      "type": "timeseries",
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "portal"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.95,sum by(le,service)(rate(portal_request_seconds_bucket[5m])))"
+        }
+      ]
+    },
+    {
+      "title": "Ошибки 5xx/с",
+      "id": 3,
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "portal"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by(service)(rate(portal_request_seconds_count{status=~\"5..\"}[5m]))"
+        }
+      ]
+    },
+    {
+      "title": "В обработке",
+      "id": 4,
+      "type": "timeseries",
+      "gridPos": {
+        "x": 12,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "portal"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "portal_inflight"
+        }
+      ]
+    },
+    {
+      "title": "Пул PostgreSQL",
+      "id": 5,
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "portal"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "portal_db_checked_out"
+        }
+      ]
+    },
+    {
+      "title": "Очереди",
+      "id": 6,
+      "type": "timeseries",
+      "gridPos": {
+        "x": 12,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "portal"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "rabbitmq_queue_messages"
+        }
+      ]
+    },
+    {
+      "title": "Ошибки событий",
+      "id": 7,
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 24,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "portal"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "increase(portal_event_errors_total[5m])"
+        }
+      ]
+    },
+    {
+      "title": "Почта и повторы",
+      "id": 8,
+      "type": "timeseries",
+      "gridPos": {
+        "x": 12,
+        "y": 24,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "portal"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "increase(portal_mail_total[5m])"
+        }
+      ]
+    }
+  ]
+}

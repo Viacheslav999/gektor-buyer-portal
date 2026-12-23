@@ -1,0 +1,171 @@
+name: gektor
+x-runtime: &runtime
+  restart: unless-stopped
+  mem_limit: 480m
+  cpus: 1.0
+  security_opt: ["no-new-privileges:true"]
+x-service: &service
+  <<: *runtime
+  user: "${APP_UID:-10001}:10001"
+  cap_drop: [ALL]
+  read_only: true
+  tmpfs: ["/tmp:size=32m,noexec,nosuid"]
+  stop_grace_period: 30s
+  healthcheck:
+    test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8000/health/ready',timeout=3)"]
+    interval: 10s
+    timeout: 5s
+    retries: 12
+  depends_on:
+    postgres: {condition: service_healthy}
+    rabbitmq: {condition: service_healthy}
+    redis: {condition: service_healthy}
+services:
+  postgres:
+    <<: *runtime
+    image: ${REGISTRY:-gektor}/postgres:${TAG:-local}
+    build: ./infrastructure/postgres
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      IDENTITY_PASSWORD: ${IDENTITY_PASSWORD:?}
+      ORDERS_PASSWORD: ${ORDERS_PASSWORD:?}
+      NOTIFICATIONS_PASSWORD: ${NOTIFICATIONS_PASSWORD:?}
+    volumes:
+      - pg:/var/lib/postgresql/data
+      - ./infrastructure/postgres/init.sh:/docker-entrypoint-initdb.d/init.sh:ro
+    networks: [data]
+    healthcheck:
+      test: ["CMD","pg_isready","-U","postgres","-h","127.0.0.1"]
+      interval: 5s
+      retries: 20
+  redis:
+    <<: *runtime
+    image: ${REGISTRY:-gektor}/redis:${TAG:-local}
+    build: ./infrastructure/redis
+    environment:
+      REDISCLI_AUTH: ${REDIS_PASSWORD:?}
+    command: ["sh","-ec","exec redis-server --requirepass $$REDISCLI_AUTH --maxmemory 96mb --maxmemory-policy noeviction --save ''"]
+    networks: [limits]
+    healthcheck:
+      test: ["CMD","redis-cli","ping"]
+      interval: 5s
+      retries: 12
+  rabbitmq:
+    <<: *runtime
+    image: ${REGISTRY:-gektor}/rabbitmq:${TAG:-local}
+    build: ./infrastructure/rabbitmq
+    hostname: broker
+    mem_limit: 700m
+    volumes:
+      - mq:/var/lib/rabbitmq
+      - ./secrets/rabbit.json:/etc/rabbitmq/definitions.json:ro
+      - ./infrastructure/rabbitmq/rabbitmq.conf:/etc/rabbitmq/rabbitmq.conf:ro
+      - ./infrastructure/rabbitmq/enabled_plugins:/etc/rabbitmq/enabled_plugins:ro
+    networks: [events]
+    healthcheck:
+      test: ["CMD","rabbitmq-diagnostics","-q","ping"]
+      interval: 8s
+      retries: 20
+  identity:
+    <<: *service
+    image: ${REGISTRY:-gektor}/identity:${TAG:-local}
+    build: {context: ., dockerfile: services/identity/Dockerfile}
+    networks: [data, events, internal, limits, edge]
+    environment:
+      IDENTITY_DATABASE_URL: postgresql+psycopg://identity:${IDENTITY_PASSWORD}@postgres/identity
+      IDENTITY_AMQP_URL: amqp://identity:${IDENTITY_MQ:?}@rabbitmq/gektor
+      INTERNAL_KEY: ${INTERNAL_KEY:?}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+      PUBLIC_APP_URL: ${PUBLIC_APP_URL:?}
+      IDENTITY_EVENT_KEY: ${IDENTITY_EVENT_KEY:?}
+      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
+      MAIL_ENABLED: ${RESEND_API_KEY:+${RESEND_FROM_EMAIL:+1}}
+      HMAC_KEY: ${HMAC_KEY:?}
+    volumes:
+      - ./secrets/public.pem:/app/secrets/public.pem:ro
+      - ./secrets/private.pem:/app/secrets/private.pem:ro
+  orders:
+    <<: *service
+    image: ${REGISTRY:-gektor}/orders:${TAG:-local}
+    build: {context: ., dockerfile: services/orders/Dockerfile}
+    networks: [data, events, internal, edge]
+    environment:
+      ORDERS_DATABASE_URL: postgresql+psycopg://orders:${ORDERS_PASSWORD}@postgres/orders
+      ORDERS_AMQP_URL: amqp://orders:${ORDERS_MQ:?}@rabbitmq/gektor
+      INTERNAL_KEY: ${INTERNAL_KEY:?}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+      PUBLIC_APP_URL: ${PUBLIC_APP_URL:?}
+      ORDERS_EVENT_KEY: ${ORDERS_EVENT_KEY:?}
+      IDENTITY_URL: http://identity:8000
+    volumes:
+      - ./secrets/public.pem:/app/secrets/public.pem:ro
+  notifications:
+    <<: *service
+    image: ${REGISTRY:-gektor}/notifications:${TAG:-local}
+    build: {context: ., dockerfile: services/notifications/Dockerfile}
+    networks: [data, events, internal, outbound]
+    environment:
+      NOTIFICATIONS_DATABASE_URL: postgresql+psycopg://notifications:${NOTIFICATIONS_PASSWORD}@postgres/notifications
+      NOTIFICATIONS_AMQP_URL: amqp://notifications:${NOTIFICATIONS_MQ:?}@rabbitmq/gektor
+      INTERNAL_KEY: ${INTERNAL_KEY:?}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+      PUBLIC_APP_URL: ${PUBLIC_APP_URL:?}
+      IDENTITY_EVENT_KEY: ${IDENTITY_EVENT_KEY:?}
+      ORDERS_EVENT_KEY: ${ORDERS_EVENT_KEY:?}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      RESEND_FROM_EMAIL: ${RESEND_FROM_EMAIL:-}
+      IDENTITY_URL: http://identity:8000
+  frontend:
+    <<: *runtime
+    image: ${REGISTRY:-gektor}/frontend:${TAG:-local}
+    build: {context: ., dockerfile: frontend/Dockerfile}
+    ports: ["127.0.0.1:8080:8080"]
+    read_only: true
+    cap_drop: [ALL]
+    tmpfs: ["/tmp:size=32m,noexec,nosuid"]
+    networks:
+      edge: {ipv4_address: 172.29.85.254}
+      external: {}
+    depends_on:
+      orders: {condition: service_healthy}
+      identity: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD","nginx","-t"]
+      interval: 15s
+  prometheus:
+    <<: *runtime
+    profiles: [monitor]
+    image: prom/prometheus:v3.13.7
+    networks: [internal,events,metrics]
+    volumes: ["./infrastructure/prometheus/config.yml:/etc/prometheus/prometheus.yml:ro","prom:/prometheus"]
+  grafana:
+    <<: *runtime
+    profiles: [monitor]
+    image: grafana/grafana:12.4.18
+    networks: [metrics,external]
+    ports: ["127.0.0.1:3300:3000"]
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:?}
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+    volumes:
+      - grafana:/var/lib/grafana
+      - ./infrastructure/grafana:/etc/grafana/provisioning:ro
+networks:
+  data: {internal: true}
+  limits: {internal: true}
+  events: {internal: true}
+  internal: {internal: true}
+  metrics: {internal: true}
+  edge:
+    internal: true
+    ipam:
+      config: [{subnet: 172.29.85.0/24}]
+  external: {}
+  outbound: {}
+volumes:
+  pg: {}
+  mq: {}
+  prom: {}
+  grafana: {}

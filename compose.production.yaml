@@ -1,0 +1,17 @@
+services:
+  frontend:
+    ports: !override
+      - "80:8080"
+      - "443:8443"
+    volumes:
+      - ./secrets/tls:/tls:ro
+      - ./infrastructure/nginx/production.conf:/etc/nginx/listen.conf:ro
+  identity:
+    environment: {ENVIRONMENT: production}
+  orders:
+    environment: {ENVIRONMENT: production}
+  notifications:
+    environment:
+      ENVIRONMENT: production
+      RESEND_API_KEY: ${RESEND_API_KEY:?set Resend key}
+      RESEND_FROM_EMAIL: ${RESEND_FROM_EMAIL:?set sender}
