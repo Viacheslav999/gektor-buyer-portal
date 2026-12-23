@@ -74,7 +74,8 @@ services:
     environment:
       IDENTITY_DATABASE_URL: postgresql+psycopg://identity:${IDENTITY_PASSWORD}@postgres/identity
       IDENTITY_AMQP_URL: amqp://identity:${IDENTITY_MQ:?}@rabbitmq/gektor
-      INTERNAL_KEY: ${INTERNAL_KEY:?}
+      ORDERS_IDENTITY_KEY: ${ORDERS_IDENTITY_KEY:?}
+      NOTIFICATIONS_IDENTITY_KEY: ${NOTIFICATIONS_IDENTITY_KEY:?}
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
       PUBLIC_APP_URL: ${PUBLIC_APP_URL:?}
       IDENTITY_EVENT_KEY: ${IDENTITY_EVENT_KEY:?}
@@ -92,7 +93,7 @@ services:
     environment:
       ORDERS_DATABASE_URL: postgresql+psycopg://orders:${ORDERS_PASSWORD}@postgres/orders
       ORDERS_AMQP_URL: amqp://orders:${ORDERS_MQ:?}@rabbitmq/gektor
-      INTERNAL_KEY: ${INTERNAL_KEY:?}
+      ORDERS_IDENTITY_KEY: ${ORDERS_IDENTITY_KEY:?}
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
       PUBLIC_APP_URL: ${PUBLIC_APP_URL:?}
       ORDERS_EVENT_KEY: ${ORDERS_EVENT_KEY:?}
@@ -107,7 +108,7 @@ services:
     environment:
       NOTIFICATIONS_DATABASE_URL: postgresql+psycopg://notifications:${NOTIFICATIONS_PASSWORD}@postgres/notifications
       NOTIFICATIONS_AMQP_URL: amqp://notifications:${NOTIFICATIONS_MQ:?}@rabbitmq/gektor
-      INTERNAL_KEY: ${INTERNAL_KEY:?}
+      NOTIFICATIONS_IDENTITY_KEY: ${NOTIFICATIONS_IDENTITY_KEY:?}
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
       PUBLIC_APP_URL: ${PUBLIC_APP_URL:?}
       IDENTITY_EVENT_KEY: ${IDENTITY_EVENT_KEY:?}

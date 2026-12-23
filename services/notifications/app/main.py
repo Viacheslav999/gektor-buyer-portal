@@ -28,7 +28,7 @@ async def recipients(event):
         r = await client.get(
             os.environ["IDENTITY_URL"] + "/internal/recipients/" + event["company"],
             headers={
-                "X-Service": os.environ["INTERNAL_KEY"],
+                "X-Service": os.environ["NOTIFICATIONS_IDENTITY_KEY"],
                 "X-Correlation-ID": str(correlation.get()),
             },
         )

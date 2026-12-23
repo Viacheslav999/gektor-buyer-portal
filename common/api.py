@@ -174,5 +174,15 @@ def application(name, db, lifespan=None):
 
 
 def internal(req: Request):
-    if not secrets.compare_digest(req.headers.get("x-service", ""), os.environ["INTERNAL_KEY"]):
+    permissions = {
+        "/internal/member": "ORDERS_IDENTITY_KEY",
+        "/internal/recipients/{company}": "NOTIFICATIONS_IDENTITY_KEY",
+    }
+    route = getattr(req.scope.get("route"), "path", "")
+    variable = permissions.get(route)
+    expected = os.getenv(variable, "") if variable else ""
+    supplied = req.headers.get("x-service", "")
+    if not expected or not supplied or not secrets.compare_digest(
+        supplied.encode(), expected.encode()
+    ):
         raise HTTPException(403, "Отказано")

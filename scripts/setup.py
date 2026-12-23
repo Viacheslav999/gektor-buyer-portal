@@ -39,7 +39,8 @@ key = rsa.generate_private_key(public_exponent=65537, key_size=3072)
 values = {
     "POSTGRES_PASSWORD": token(),
     "REDIS_PASSWORD": token(),
-    "INTERNAL_KEY": token(),
+    "ORDERS_IDENTITY_KEY": token(),
+    "NOTIFICATIONS_IDENTITY_KEY": token(),
     "HMAC_KEY": token(),
     "PUBLIC_APP_URL": "http://localhost:8080",
     "RESEND_FROM_EMAIL": "",

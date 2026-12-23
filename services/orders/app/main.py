@@ -69,7 +69,7 @@ async def member(request: Request):
             response = await client.get(
                 os.environ["IDENTITY_URL"] + "/internal/member",
                 headers={
-                    "X-Service": os.environ["INTERNAL_KEY"],
+                    "X-Service": os.environ["ORDERS_IDENTITY_KEY"],
                     "X-Correlation-ID": str(correlation.get()),
                 },
                 cookies={"access": request.cookies["access"]},

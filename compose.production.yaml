@@ -13,5 +13,5 @@ services:
   notifications:
     environment:
       ENVIRONMENT: production
-      RESEND_API_KEY: ${RESEND_API_KEY:?set Resend key}
-      RESEND_FROM_EMAIL: ${RESEND_FROM_EMAIL:?set sender}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      RESEND_FROM_EMAIL: ${RESEND_FROM_EMAIL:-}

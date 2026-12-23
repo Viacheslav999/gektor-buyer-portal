@@ -13,7 +13,8 @@
 |IDENTITY_MQ, ORDERS_MQ, NOTIFICATIONS_MQ|Отдельный пользователь AMQP для каждого сервиса|
 |IDENTITY_EVENT_KEY, ORDERS_EVENT_KEY|Соответствующий издатель и Notifications|
 |REDIS_PASSWORD, HMAC_KEY|Лимиты и HMAC Identity|
-|INTERNAL_KEY|Аутентификация внутренних запросов к Identity|
+|ORDERS_IDENTITY_KEY|Доступ Orders к проверке членства|
+|NOTIFICATIONS_IDENTITY_KEY|Доступ Notifications к получателям|
 |APP_UID|UID оператора, которому доступны файлы PEM|
 |GRAFANA_PASSWORD|Администратор Grafana|
 |OTEL_EXPORTER_OTLP_ENDPOINT|Опциональный доступный из сетей сервисов OTLP HTTP collector|
