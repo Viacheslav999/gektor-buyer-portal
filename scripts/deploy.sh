@@ -14,6 +14,12 @@ export COMPOSE_FILE=compose.yaml:compose.production.yaml
 grep -Eq '^PUBLIC_APP_URL=https://[^/]+/?$' .env
 grep -Eq '^REGISTRY=ghcr.io/' .env
 docker compose config -q
+NETWORK_RECONCILER="$(git show HEAD:scripts/reconcile-network.sh)"
+
+reconcile_network() {
+    bash -c "$NETWORK_RECONCILER"
+}
+
 PREVIOUS_TAG=""
 if [[ -f secrets/deployed-tag ]]; then
     PREVIOUS_TAG="$(cat secrets/deployed-tag)"
@@ -31,6 +37,7 @@ rollback() {
         if git switch --detach "$PREVIOUS_TAG" &&
            export TAG="$PREVIOUS_TAG" &&
            docker compose pull &&
+           reconcile_network &&
            bash scripts/rollout.sh --wait --wait-timeout 180 &&
            bash scripts/smoke.sh "$(grep '^PUBLIC_APP_URL=' .env | cut -d= -f2- | sed 's:/$::')"; then
             echo "Rollback successful"
@@ -47,6 +54,7 @@ rollback() {
 trap rollback ERR
 
 docker compose pull
+reconcile_network
 bash scripts/rollout.sh --wait --wait-timeout 180
 bash scripts/smoke.sh "$(grep '^PUBLIC_APP_URL=' .env | cut -d= -f2- | sed 's:/$::')"
 printf '%s\n' "$TAG" > secrets/deployed-tag

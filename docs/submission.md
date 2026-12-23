@@ -1,6 +1,8 @@
 # Текст для формы после публикации
 
-Ссылки на приложение и GitHub добавляются только после публикации и проверки из приватного окна.
+Приложение: https://gektor.145-63-132-91.sslip.io
+
+Репозиторий: https://github.com/Viacheslav999/gektor-buyer-portal
 
 ## Использованный стек
 
@@ -41,7 +43,7 @@ React, TypeScript, Vite, Tailwind CSS, TanStack Query, React Router, React Hook 
 - Покрытие бизнес-логики: 97,58%.
 - Trivy: в семи Docker-образах не обнаружено уязвимостей HIGH и CRITICAL.
 - Проверены ограничения Redis ACL и авторизация SSE.
-- Реальная доставка почты и production-развёртывание требуют отдельной проверки.
+- Production развёрнут. Все семь контейнеров healthy. HTTPS и smoke-тест успешно проверены.
 
 ## Облачная проверка
 
@@ -53,7 +55,7 @@ GitHub Actions: успешно.
 https://github.com/Viacheslav999/gektor-buyer-portal
 
 Успешный запуск CI:
-https://github.com/Viacheslav999/gektor-buyer-portal/actions/runs/51280694291
+https://github.com/Viacheslav999/gektor-buyer-portal/actions/runs/51284920196
 
 ## Безопасность
 
@@ -67,8 +69,7 @@ OWASP ZAP: правила 10049 и 10109 переведены
 
 ## Ограничения
 
-- Production-развёртывание и реальная доставка email
-  требуют отдельной проверки.
+- Регистрация в production выполнена. Доставка письма отдельно не зафиксирована.
 - Реальная платёжная система не подключена.
 - Автоматический откат приложения не откатывает схему БД.
 - SSE использует Redis Pub/Sub и проверку версии заявки.

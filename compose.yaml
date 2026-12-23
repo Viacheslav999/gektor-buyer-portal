@@ -166,7 +166,11 @@ networks:
     internal: true
     ipam:
       config: [{subnet: 172.29.85.0/24}]
-  external: {}
+  external:
+    ipam:
+      config:
+        - subnet: 172.29.86.0/24
+          gateway: 172.29.86.1
   outbound: {}
 volumes:
   pg: {}

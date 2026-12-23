@@ -51,7 +51,13 @@ docker compose --profile monitor ps
 1. Создать новый репозиторий GitHub с именем gektor-buyer-portal и выдать проверяющему доступ. Для публичного проекта проверить состав `git ls-files` и снимок Gitleaks. Отправить только проверенный main. Не загружать локальный каталог целиком. В основном сценарии репозиторий и GHCR используют один путь /владелец/gektor-buyer-portal.
 2. Подготовить Linux amd64 с Docker Engine, современной версией compose, git, bash, curl, python3, shasum, uv, доступом SSH по ключу и новым клоном в /srv/gektor. Вход по SSH ограничить адресами администрирования и deploy-runner. Настроить DNS и разрешить HTTP/HTTPS. Проверить опубликованные Docker-порты и фильтрацию трафика у провайдера. Сервисам БД открыть доступ только внутри сетей Compose.
 3. Под операторской учётной записью из /srv/gektor выполнить `uv sync --frozen --python 3.13 && .venv/bin/python scripts/setup.py`. Внести в .env канонический HTTPS origin, подтверждённый отправитель, API key и REGISTRY вида ghcr.io/владелец/gektor-buyer-portal в нижнем регистре. Настроить чтение GHCR и git fetch origin main сервером. Не выдавать VPS права публикации пакетов.
-4. Выпустить доверенный сертификат и настроить его продление. Поместить полную цепочку и ключ как secrets/tls/fullchain.pem и secrets/tls/privkey.pem. Убедиться, что nginx в контейнере имеет доступ на чтение, например через ACL для UID nginx, без публичного доступа к ключу. После обновления выполнить nginx -t и reload. Не использовать самоподписанный локальный тестовый сертификат.
+4. Production использует хостовый Nginx и Let's Encrypt.
+Frontend доступен через 127.0.0.1:8180.
+TLS завершается на хостовом Nginx.
+Целевой доверенный шлюз Gektor: 172.29.86.1.
+PostgreSQL, Redis и RabbitMQ не публикуются наружу.
+После продления сертификата необходим reload Nginx.
+
 5. Защитить main и environment production. В GitHub задать DEPLOY_TARGET вида user@host, DEPLOY_KNOWN_HOSTS, DEPLOY_SSH_KEY и переменную PUBLIC_APP_URL. Проверить fingerprint по отдельному каналу. Секреты приложения остаются на VPS.
 6. Pull request и push запускают проверки. Ручной workflow_dispatch только с main после успешных проверок переносит проверенные образы через временный artifact, отправляет в GHCR с тегом SHA и вызывает scripts/deploy.sh. Скрипт проверяет origin/main, создаёт резервную копию при наличии работающего postgres, выбирает коммит, применяет compose.yaml и compose.production.yaml с --no-build, ожидает готовность и запускает smoke. Повторный внешний smoke выполняет runner. До первого запуска сверить совместимость версий Action, контейнерных тегов, npm и системных библиотек Chromium.
 7. Проверить из приватного окна HTTPS, отсутствие обязательной регистрации, контрольную сумму счёта, DNS, анти-CSRF, вход и письмо на разрешённый адрес. Реальная проверка email требует подтверждения принятия API, затем отдельной проверки ящика.
