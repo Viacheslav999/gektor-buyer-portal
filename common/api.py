@@ -182,7 +182,9 @@ def internal(req: Request):
     variable = permissions.get(route)
     expected = os.getenv(variable, "") if variable else ""
     supplied = req.headers.get("x-service", "")
-    if not expected or not supplied or not secrets.compare_digest(
-        supplied.encode(), expected.encode()
+    if (
+        not expected
+        or not supplied
+        or not secrets.compare_digest(supplied.encode(), expected.encode())
     ):
         raise HTTPException(403, "Отказано")

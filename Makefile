@@ -28,7 +28,7 @@ lint:
 	.venv/bin/mypy common services tests scripts
 	cd frontend && npm run lint
 test:
-	PUBLIC_APP_URL=http://localhost:8080 .venv/bin/pytest -q services
+	PUBLIC_APP_URL=http://localhost:8080 .venv/bin/pytest -q services tests/unit
 	cd frontend && npm test
 test-e2e:
 	cd frontend && npm run build && node_modules/.bin/playwright install chromium --only-shell

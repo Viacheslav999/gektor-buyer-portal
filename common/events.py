@@ -57,7 +57,8 @@ async def publish_once(db, exchange):
             expired_events.labels(event["kind"]).inc()
             logging.getLogger(__name__).error(
                 "Outbox event expired: id=%s kind=%s",
-                event["id"], event["kind"],
+                event["id"],
+                event["kind"],
             )
         events = await rows(
             c,
@@ -109,9 +110,7 @@ async def supervise(service, name, factory):
             raise
         except Exception:
             errors.labels(service).inc()
-            logging.getLogger(__name__).exception(
-                "Background task failed: %s/%s", service, name
-            )
+            logging.getLogger(__name__).exception("Background task failed: %s/%s", service, name)
             await asyncio.sleep(5)
 
 
@@ -119,16 +118,10 @@ def lifecycle(service, db, consume=None, maintenance=None):
     @asynccontextmanager
     async def run(app):
         tasks = [
-            asyncio.create_task(
-                supervise(service, "worker", lambda: worker(service, db, consume))
-            )
+            asyncio.create_task(supervise(service, "worker", lambda: worker(service, db, consume)))
         ]
         if maintenance:
-            tasks.append(
-                asyncio.create_task(
-                    supervise(service, "maintenance", maintenance)
-                )
-            )
+            tasks.append(asyncio.create_task(supervise(service, "maintenance", maintenance)))
         try:
             yield
         finally:

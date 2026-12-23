@@ -339,9 +339,7 @@ def test_realtime_order_updates():
             trust_env=False,
         ) as stream:
             assert stream.status_code == 200
-            assert stream.headers["content-type"].startswith(
-                "text/event-stream"
-            )
+            assert stream.headers["content-type"].startswith("text/event-stream")
 
             lines = stream.iter_lines()
 

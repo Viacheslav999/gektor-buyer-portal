@@ -16,32 +16,40 @@ def credentials(monkeypatch):
 
 
 def request(path, key):
-    return Request({
-        "type": "http",
-        "method": "GET",
-        "path": path,
-        "headers": [(b"x-service", key.encode())],
-        "route": SimpleNamespace(path=path),
-    })
+    return Request(
+        {
+            "type": "http",
+            "method": "GET",
+            "path": path,
+            "headers": [(b"x-service", key.encode())],
+            "route": SimpleNamespace(path=path),
+        }
+    )
 
 
-@pytest.mark.parametrize("path,key", [
-    ("/internal/member", "orders-test-key"),
-    ("/internal/recipients/{company}", "notifications-test-key"),
-])
+@pytest.mark.parametrize(
+    "path,key",
+    [
+        ("/internal/member", "orders-test-key"),
+        ("/internal/recipients/{company}", "notifications-test-key"),
+    ],
+)
 def test_authorized(path, key):
     internal(request(path, key))
 
 
-@pytest.mark.parametrize("path,key", [
-    ("/internal/member", "notifications-test-key"),
-    ("/internal/recipients/{company}", "orders-test-key"),
-    ("/internal/member", ""),
-    ("/internal/member", "invalid"),
-    ("/internal/member", "orders-test-key-extra"),
-    ("/internal/unknown", "orders-test-key"),
-    ("/internal/unknown", ""),
-])
+@pytest.mark.parametrize(
+    "path,key",
+    [
+        ("/internal/member", "notifications-test-key"),
+        ("/internal/recipients/{company}", "orders-test-key"),
+        ("/internal/member", ""),
+        ("/internal/member", "invalid"),
+        ("/internal/member", "orders-test-key-extra"),
+        ("/internal/unknown", "orders-test-key"),
+        ("/internal/unknown", ""),
+    ],
+)
 def test_forbidden(path, key):
     with pytest.raises(HTTPException) as exc:
         internal(request(path, key))

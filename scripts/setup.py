@@ -38,7 +38,9 @@ key = rsa.generate_private_key(public_exponent=65537, key_size=3072)
 )
 values = {
     "POSTGRES_PASSWORD": token(),
-    "REDIS_PASSWORD": token(),
+    "REDIS_IDENTITY_PASSWORD": token(),
+    "REDIS_ORDERS_PASSWORD": token(),
+    "REDIS_HEALTH_PASSWORD": token(),
     "ORDERS_IDENTITY_KEY": token(),
     "NOTIFICATIONS_IDENTITY_KEY": token(),
     "HMAC_KEY": token(),

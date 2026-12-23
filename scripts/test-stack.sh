@@ -11,7 +11,7 @@ pids=()
 stop() { for pid in "${pids[@]}"; do if kill -0 "$pid" 2>/dev/null; then kill "$pid"; fi; done; }
 trap stop EXIT
 python -m uvicorn services.identity.app.main:app --no-access-log --port 8111 & pids+=($!)
-python -m uvicorn services.orders.app.main:app --no-access-log --port 8112 & pids+=($!)
+REDIS_URL="redis://orders:$REDIS_ORDERS_PASSWORD@127.0.0.1:45389" python -m uvicorn services.orders.app.main:app --no-access-log --port 8112 & pids+=($!)
 python -m tests.integration.mailbox & pids+=($!)
 (cd frontend && exec vite preview --host 127.0.0.1) & pids+=($!)
 for port in 8111 8112 8113; do
