@@ -13,7 +13,7 @@
 |Скачиваемый счёт|PDF attachment, контроль файла и доступа|storage.py, main.py, Shared.tsx|Скачать в браузере и сравнить SHA-256|demo.spec.ts, test_import, test_other_company|Совпадает|
 |Desktop и мобильная вёрстка|Таблица и карточки, модальные окна|frontend/src/styles.css|320–1920 px, длинные строки и фокус|demo.spec.ts, axe|7 ширин, 2 проверки axe|
 |Размещение без входа|Открытый корневой маршрут, TLS-конфигурация|infrastructure/nginx, compose.production.yaml|Прямой HTTPS и PDF|scripts/smoke.sh, локальный TLS|Публичный URL отложен|
-|GitHub для проверяющего|Отдельный локальный репозиторий и workflow|.github/workflows/ci.yml|Проверить доступ без аккаунта или выдать доступ|git ls-files, Gitleaks|Отправка отложена|
+|GitHub для проверяющего|Приватный репозиторий GitHub и workflow|.github/workflows/ci.yml|Проверить доступ без аккаунта или выдать доступ|git ls-files, Gitleaks|Репозиторий опубликован, доступ проверяющему не выдан|
 |Описание и воспроизводимость|README, запуск, ограничения и AI|README.md, docs/|Повторить запуск и smoke|scripts/check.sh|Локально|
 
 ## Дополнительные требования
@@ -29,4 +29,16 @@
 |Безопасность и эксплуатация|docs/security, scripts/security.sh, scripts/backup.sh, scripts/restore.sh|Сканеры, локальные архивы, пробное восстановление|Частично. Нет внешнего хранилища и проверки аварийного переключения|
 |Наблюдаемость|infrastructure/grafana, infrastructure/prometheus, common/api.py|API Grafana и запрос up в Prometheus|4 цели доступны. Выгрузка OTLP не проверена|
 |Производительность|tests/load/read.js|k6 и Lighthouse|Локально, см. отчёты|
-|Сборка, выпуск и эксплуатация VPS|.github/workflows/ci.yml, scripts/deploy.sh|Проверки компонентов локально, compose config, nginx TLS|Actions, GHCR, DNS, публичная сеть и откат на VPS не проверены|
+|Сборка, выпуск и эксплуатация VPS|.github/workflows/ci.yml, scripts/deploy.sh|Проверки компонентов локально, compose config, nginx TLS|Actions успешно; GHCR, DNS, публичная сеть и откат на VPS не проверены|
+
+
+## Дополнительная инженерная доработка
+
+|Группа|Решение|Статус|
+|---|---|---|
+|Realtime|SSE и Redis Pub/Sub|Интеграционный тест пройден|
+|Кеширование|Redis и прогрев пяти сценариев|Проверено локально|
+|Redis ACL|Раздельные пользователи и права|Проверено локально|
+|Межсервисная защита|Раздельные ключи авторизации|10 тестов безопасности|
+|CI|GitHub Actions|Успешно|
+|CD|GHCR и автоматический откат|Реализовано, VPS не проверен|
