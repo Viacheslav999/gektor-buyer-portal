@@ -318,3 +318,67 @@ def test_other_company():
             == 404
         )
     assert call("orders", cookies=tokens).json() == []
+
+
+def test_realtime_order_updates():
+    _, buyer = account("buyer")
+    _, manager = account("manager")
+
+    path = "orders/853933"
+    current = call(path, cookies=buyer).json()
+
+    assert call(path + "/events").status_code == 401
+    assert call("orders/999/events", cookies=buyer).status_code == 404
+
+    try:
+        with httpx.stream(
+            "GET",
+            "http://127.0.0.1:8112/api/v1/" + path + "/events",
+            cookies=buyer,
+            timeout=15,
+            trust_env=False,
+        ) as stream:
+            assert stream.status_code == 200
+            assert stream.headers["content-type"].startswith(
+                "text/event-stream"
+            )
+
+            lines = stream.iter_lines()
+
+            for line in lines:
+                if line == "event: ready":
+                    break
+            else:
+                pytest.fail("SSE ready event not received")
+
+            response = call(
+                "manager/" + path + "/status",
+                {
+                    "stage": "confirmed",
+                    "version": current["version"],
+                    "reason": "SSE integration test",
+                },
+                manager,
+                "PATCH",
+            )
+
+            assert response.status_code == 200, response.text
+
+            for line in lines:
+                if line == "event: order_updated":
+                    payload = next(lines)
+                    assert payload.startswith("data: ")
+                    event = json.loads(payload[6:])
+                    assert event["version"] == current["version"] + 1
+                    break
+            else:
+                pytest.fail("Order update event not received")
+
+        assert call(path, cookies=buyer).json()["stage"] == "confirmed"
+
+    finally:
+        sql(
+            "orders",
+            "update orders set stage='partial_offer_ready',"
+            "version=version+1 where company='training'",
+        )
