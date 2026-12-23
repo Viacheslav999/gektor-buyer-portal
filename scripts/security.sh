@@ -13,4 +13,7 @@ trivy fs --scanners vuln,misconfig --severity HIGH,CRITICAL --exit-code 1 "$tmp"
 for service in orders notifications identity frontend postgres redis rabbitmq; do
   trivy image --severity HIGH,CRITICAL --exit-code 1 "${REGISTRY:-gektor}/$service:${TAG:-local}"
 done
-docker run --rm --network host ghcr.io/zaproxy/zaproxy:2.17.0 zap-baseline.py -t http://127.0.0.1:8080 -m 1
+docker run --rm --network host \
+  -v "$PWD/tests/security:/zap/wrk:ro" \
+  ghcr.io/zaproxy/zaproxy:2.17.0 \
+  zap-baseline.py -t http://127.0.0.1:8080 -m 1 -c zap-baseline.conf
