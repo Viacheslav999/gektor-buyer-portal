@@ -21,6 +21,13 @@ for logger in ("aio_pika", "aiormq"):
 errors = Counter("portal_event_errors", "Event processing errors", ["service"])
 
 
+expired_events = Counter(
+    "portal_outbox_expired",
+    "Expired outbox events",
+    ["kind"],
+)
+
+
 def key(service):
     return Fernet(os.environ[service.upper() + "_EVENT_KEY"].encode())
 
@@ -42,7 +49,16 @@ async def enqueue(c, kind: str, ttl: int = 3600, **payload):
 
 async def publish_once(db, exchange):
     async with db.begin() as c:
-        await execute(c, "delete from outbox_events where expires<=now()")
+        expired = await rows(
+            c,
+            "delete from outbox_events where expires<=now() returning id,kind",
+        )
+        for event in expired:
+            expired_events.labels(event["kind"]).inc()
+            logging.getLogger(__name__).error(
+                "Outbox event expired: id=%s kind=%s",
+                event["id"], event["kind"],
+            )
         events = await rows(
             c,
             "select *,extract(epoch from expires-now())::int as ttl from outbox_events order by created limit 10 for update skip locked",
@@ -84,12 +100,35 @@ async def worker(service, db, consume=None):
             await asyncio.sleep(5)
 
 
+async def supervise(service, name, factory):
+    while True:
+        try:
+            await factory()
+            raise RuntimeError("Background task exited unexpectedly")
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            errors.labels(service).inc()
+            logging.getLogger(__name__).exception(
+                "Background task failed: %s/%s", service, name
+            )
+            await asyncio.sleep(5)
+
+
 def lifecycle(service, db, consume=None, maintenance=None):
     @asynccontextmanager
     async def run(app):
-        tasks = [asyncio.create_task(worker(service, db, consume))]
+        tasks = [
+            asyncio.create_task(
+                supervise(service, "worker", lambda: worker(service, db, consume))
+            )
+        ]
         if maintenance:
-            tasks.append(asyncio.create_task(maintenance()))
+            tasks.append(
+                asyncio.create_task(
+                    supervise(service, "maintenance", maintenance)
+                )
+            )
         try:
             yield
         finally:
