@@ -171,7 +171,7 @@ export default function Detail() {
     if (!number) return;
 
     const events = new EventSource(
-      "/api/v1/orders/" + encodeURIComponent(number) + "/events"
+      "/api/v1/orders/" + encodeURIComponent(number) + "/events",
     );
 
     const refresh = () => {

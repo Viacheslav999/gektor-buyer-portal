@@ -33,20 +33,18 @@ async function fallbackRefresh(rotate: () => Promise<boolean>) {
 
   while (Date.now() < deadline) {
     try {
-      const current = JSON.parse(
-        localStorage.getItem(refreshLock) || "null"
-      );
+      const current = JSON.parse(localStorage.getItem(refreshLock) || "null");
 
       if (!current || current.expires < Date.now()) {
         localStorage.setItem(
           refreshLock,
-          JSON.stringify({ owner, expires: Date.now() + 28000 })
+          JSON.stringify({ owner, expires: Date.now() + 28000 }),
         );
 
-        await new Promise(resolve => setTimeout(resolve, 100));
+        await new Promise((resolve) => setTimeout(resolve, 100));
 
         const acquired = JSON.parse(
-          localStorage.getItem(refreshLock) || "null"
+          localStorage.getItem(refreshLock) || "null",
         );
 
         if (acquired?.owner === owner) {
@@ -54,10 +52,9 @@ async function fallbackRefresh(rotate: () => Promise<boolean>) {
             return await rotate();
           } finally {
             const active = JSON.parse(
-              localStorage.getItem(refreshLock) || "null"
+              localStorage.getItem(refreshLock) || "null",
             );
-            if (active?.owner === owner)
-              localStorage.removeItem(refreshLock);
+            if (active?.owner === owner) localStorage.removeItem(refreshLock);
           }
         }
       }
@@ -65,7 +62,7 @@ async function fallbackRefresh(rotate: () => Promise<boolean>) {
       return false;
     }
 
-    await new Promise(resolve => setTimeout(resolve, 250));
+    await new Promise((resolve) => setTimeout(resolve, 250));
   }
 
   return false;
